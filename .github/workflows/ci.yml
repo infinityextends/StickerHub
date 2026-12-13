@@ -29,7 +29,7 @@ jobs:
         working-directory: android
         run: ./gradlew :core-domain:test testDebugUnitTest assembleDebug
 
-  ios-packages:
+  ios:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -39,3 +39,9 @@ jobs:
       - name: Test StickerHubMedia SwiftPM package
         working-directory: ios/Packages/StickerHubMedia
         run: swift test
+      - name: Generate Xcode project and build iOS App + Keyboard Extension for Simulator
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build -project StickerHub.xcodeproj -scheme StickerHubApp -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO

@@ -1,0 +1,39 @@
+name: StickerHub
+options:
+  bundleIdPrefix: com.stickerhub
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  StickerHubCore:
+    path: Packages/StickerHubCore
+  StickerHubMedia:
+    path: Packages/StickerHubMedia
+targets:
+  StickerHubApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: StickerHubApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stickerhub.app
+        SWIFT_VERSION: "6.0"
+        INFOPLIST_FILE: StickerHubApp/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - package: StickerHubCore
+      - package: StickerHubMedia
+      - target: StickerHubKeyboard
+  StickerHubKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: StickerHubKeyboard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stickerhub.app.keyboard
+        SWIFT_VERSION: "6.0"
+        INFOPLIST_FILE: StickerHubKeyboard/Info.plist
+    dependencies:
+      - package: StickerHubCore
+      - package: StickerHubMedia
