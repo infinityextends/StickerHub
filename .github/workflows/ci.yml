@@ -1,0 +1,41 @@
+name: StickerHub CI
+
+on:
+  push:
+    branches: [ main, master, "feat/**" ]
+  pull_request:
+
+jobs:
+  spec-and-security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python spec/verify_spec.py
+      - run: python spec/audit_android_invariants.py
+      - run: python spec/audit_ios_invariants.py
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Run Android tests & build debug APK
+        working-directory: android
+        run: ./gradlew :core-domain:test testDebugUnitTest assembleDebug
+
+  ios-packages:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test StickerHubCore SwiftPM package
+        working-directory: ios/Packages/StickerHubCore
+        run: swift test
+      - name: Test StickerHubMedia SwiftPM package
+        working-directory: ios/Packages/StickerHubMedia
+        run: swift test
