@@ -65,32 +65,27 @@ private val StickerHubTypography = Typography(
     headlineSmall = TextStyle(
         fontSize = 24.sp,
         lineHeight = 32.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = StickerHubColors.TextPrimary
+        fontWeight = FontWeight.SemiBold
     ),
     titleMedium = TextStyle(
         fontSize = 18.sp,
         lineHeight = 24.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = StickerHubColors.TextPrimary
+        fontWeight = FontWeight.SemiBold
     ),
     bodyMedium = TextStyle(
         fontSize = 15.sp,
         lineHeight = 22.sp,
-        fontWeight = FontWeight.Normal,
-        color = StickerHubColors.TextPrimary
+        fontWeight = FontWeight.Normal
     ),
     labelLarge = TextStyle(
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        fontWeight = FontWeight.Medium,
-        color = StickerHubColors.TextPrimary
+        fontWeight = FontWeight.Medium
     ),
     labelSmall = TextStyle(
         fontSize = 11.sp,
         lineHeight = 16.sp,
-        fontWeight = FontWeight.Medium,
-        color = StickerHubColors.TextSecondary
+        fontWeight = FontWeight.Medium
     )
 )
 

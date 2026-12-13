@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +44,16 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
+        )
         val sharedUris = extractSharedUris(intent)
         setContent {
             StickerHubTheme {
@@ -120,24 +131,34 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
     Scaffold(
         containerColor = StickerHubColors.SurfaceCanvas,
         bottomBar = {
+            val navColors = NavigationBarItemDefaults.colors(
+                selectedIconColor = StickerHubColors.AccentPrimaryButton,
+                selectedTextColor = StickerHubColors.TextPrimary,
+                indicatorColor = StickerHubColors.AccentSoft,
+                unselectedIconColor = StickerHubColors.TextSecondary,
+                unselectedTextColor = StickerHubColors.TextSecondary
+            )
             NavigationBar(containerColor = StickerHubColors.SurfaceCard) {
                 NavigationBarItem(
                     selected = currentTab == TopTab.LIBRARY,
                     onClick = { currentTab = TopTab.LIBRARY },
                     icon = { Icon(Icons.Default.Home, contentDescription = "Library") },
-                    label = { Text("Library") }
+                    label = { Text("Library") },
+                    colors = navColors
                 )
                 NavigationBarItem(
                     selected = currentTab == TopTab.COLLECTIONS,
                     onClick = { currentTab = TopTab.COLLECTIONS },
                     icon = { Icon(Icons.Default.Collections, contentDescription = "Collections") },
-                    label = { Text("Collections") }
+                    label = { Text("Collections") },
+                    colors = navColors
                 )
                 NavigationBarItem(
                     selected = currentTab == TopTab.SETTINGS,
                     onClick = { currentTab = TopTab.SETTINGS },
                     icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
-                    label = { Text("Settings") }
+                    label = { Text("Settings") },
+                    colors = navColors
                 )
             }
         }
