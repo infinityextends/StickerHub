@@ -1,0 +1,156 @@
+package com.stickerhub.feature.library.ui
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.work.WorkManager
+import com.stickerhub.core.data.storage.FileStore
+import com.stickerhub.core.domain.model.Collection
+import com.stickerhub.core.domain.model.ImportJob
+import com.stickerhub.core.domain.model.ImportJobItem
+import com.stickerhub.core.domain.model.LibraryFilter
+import com.stickerhub.core.domain.model.StickerPack
+import com.stickerhub.core.domain.model.StickerWithAsset
+import com.stickerhub.core.domain.repository.ImportRepository
+import com.stickerhub.core.domain.repository.StickerRepository
+import com.stickerhub.core.import.ImportWorker
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+
+data class LibraryUiState(
+    val query: String = "",
+    val filter: LibraryFilter = LibraryFilter.ALL,
+    val stickers: List<StickerWithAsset> = emptyList(),
+    val recents: List<StickerWithAsset> = emptyList(),
+    val packs: List<StickerPack> = emptyList(),
+    val collections: List<Collection> = emptyList(),
+    val activeJob: ImportJob? = null,
+    val activeJobItems: List<ImportJobItem> = emptyList(),
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null
+)
+
+@HiltViewModel
+class LibraryViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val stickerRepository: StickerRepository,
+    private val importRepository: ImportRepository,
+    private val fileStore: FileStore
+) : ViewModel() {
+
+    private val queryFlow = MutableStateFlow("")
+    private val filterFlow = MutableStateFlow(LibraryFilter.ALL)
+    private val activeJobIdFlow = MutableStateFlow<String?>(null)
+    private val errorFlow = MutableStateFlow<String?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val stickersFlow = combine(filterFlow, queryFlow) { filter, query ->
+        filter to query
+    }.flatMapLatest { (filter, query) ->
+        stickerRepository.observeLibrary(filter, query)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val activeJobFlow = activeJobIdFlow.flatMapLatest { id ->
+        if (id == null) kotlinx.coroutines.flow.flowOf(null) else importRepository.observeJob(id)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val activeJobItemsFlow = activeJobIdFlow.flatMapLatest { id ->
+        if (id == null) kotlinx.coroutines.flow.flowOf(emptyList()) else importRepository.observeJobItems(id)
+    }
+
+    val uiState: StateFlow<LibraryUiState> = combine(
+        queryFlow,
+        filterFlow,
+        stickersFlow,
+        stickerRepository.observeRecents(12),
+        stickerRepository.observePacks(),
+        stickerRepository.observeCollections(),
+        activeJobFlow,
+        activeJobItemsFlow,
+        errorFlow
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        LibraryUiState(
+            query = values[0] as String,
+            filter = values[1] as LibraryFilter,
+            stickers = values[2] as List<StickerWithAsset>,
+            recents = values[3] as List<StickerWithAsset>,
+            packs = values[4] as List<StickerPack>,
+            collections = values[5] as List<Collection>,
+            activeJob = values[6] as ImportJob?,
+            activeJobItems = values[7] as List<ImportJobItem>,
+            isLoading = false,
+            errorMessage = values[8] as String?
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LibraryUiState(isLoading = true))
+
+    fun onQueryChange(newQuery: String) {
+        queryFlow.value = newQuery
+    }
+
+    fun onFilterChange(filter: LibraryFilter) {
+        filterFlow.value = filter
+    }
+
+    fun toggleFavourite(stickerId: String) {
+        viewModelScope.launch {
+            stickerRepository.toggleFavourite(stickerId)
+        }
+    }
+
+    fun softDeleteSticker(stickerId: String) {
+        viewModelScope.launch {
+            stickerRepository.softDeleteSticker(stickerId)
+        }
+    }
+
+    fun addTag(stickerId: String, tag: String) {
+        viewModelScope.launch {
+            stickerRepository.addTag(stickerId, tag)
+        }
+    }
+
+    fun createCollection(name: String, description: String?) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            stickerRepository.createCollection(name, description)
+        }
+    }
+
+    fun addStickerToCollection(collectionId: String, stickerId: String) {
+        viewModelScope.launch {
+            stickerRepository.addStickerToCollection(collectionId, stickerId)
+        }
+    }
+
+    fun enqueueImport(uris: List<Uri>, sourceType: String, packName: String) {
+        if (uris.isEmpty()) return
+        val request = ImportWorker.buildRequest(uris, sourceType, packName)
+        WorkManager.getInstance(context).enqueue(request)
+    }
+
+    fun resolveDisplayImageFile(item: StickerWithAsset): File {
+        item.thumbnailPath?.let { rel ->
+            val f = fileStore.thumbnailFile(rel)
+            if (f.exists()) return f
+        }
+        return fileStore.originalFile(item.asset.internalPath)
+    }
+
+    fun dismissError() {
+        errorFlow.value = null
+    }
+}
