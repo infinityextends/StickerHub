@@ -176,6 +176,9 @@ class LibraryViewModel @Inject constructor(
         WorkManager.getInstance(context).enqueue(request)
     }
 
+    fun resolveOriginalFile(item: StickerWithAsset): File =
+        fileStore.originalFile(item.asset.internalPath)
+
     fun resolveDisplayImageFile(item: StickerWithAsset): File {
         item.thumbnailPath?.let { rel ->
             val f = fileStore.thumbnailFile(rel)

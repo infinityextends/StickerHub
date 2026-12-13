@@ -81,6 +81,7 @@ fun LibraryScreen(
     onAddTag: (String, String) -> Unit,
     onAddToCollection: (String, String) -> Unit = { _, _ -> },
     onCreateAndAddCollection: (String, String) -> Unit = { _, _ -> },
+    onEditSticker: (StickerWithAsset) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedSticker by remember { mutableStateOf<StickerWithAsset?>(null) }
@@ -408,6 +409,22 @@ fun LibraryScreen(
                 }
 
                 Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = {
+                        onEditSticker(item)
+                        selectedSticker = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StickerHubColors.AccentPrimaryButton,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(StickerHubRadii.Button),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text("Edit in Sticker Studio")
+                }
+
+                Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
                         onDeleteSticker(item.sticker.id)

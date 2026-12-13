@@ -226,6 +226,9 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 onAddTag = libraryVm::addTag,
                 onAddToCollection = libraryVm::addStickerToCollection,
                 onCreateAndAddCollection = libraryVm::createCollectionAndAddSticker,
+                onEditSticker = { item ->
+                    editorPhotoUri = Uri.fromFile(libraryVm.resolveOriginalFile(item))
+                },
                 modifier = Modifier.padding(innerPadding)
             )
             TopTab.COLLECTIONS -> CollectionsScreen(
