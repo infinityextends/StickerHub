@@ -37,6 +37,8 @@ data class LibraryUiState(
     val recents: List<StickerWithAsset> = emptyList(),
     val packs: List<StickerPack> = emptyList(),
     val collections: List<Collection> = emptyList(),
+    val selectedCollection: Collection? = null,
+    val selectedCollectionStickers: List<StickerWithAsset> = emptyList(),
     val activeJob: ImportJob? = null,
     val activeJobItems: List<ImportJobItem> = emptyList(),
     val isLoading: Boolean = false,
@@ -54,7 +56,14 @@ class LibraryViewModel @Inject constructor(
 
     private val queryFlow = MutableStateFlow("")
     private val filterFlow = MutableStateFlow(LibraryFilter.ALL)
+    private val selectedCollectionFlow = MutableStateFlow<Collection?>(null)
     private val errorFlow = MutableStateFlow<String?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val selectedCollectionStickersFlow = selectedCollectionFlow.flatMapLatest { col ->
+        if (col == null) kotlinx.coroutines.flow.flowOf(emptyList())
+        else stickerRepository.observeCollectionStickers(col.id)
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val stickersFlow = combine(filterFlow, queryFlow) { filter, query ->
@@ -83,6 +92,8 @@ class LibraryViewModel @Inject constructor(
         stickerRepository.observeRecents(12),
         stickerRepository.observePacks(),
         stickerRepository.observeCollections(),
+        selectedCollectionFlow,
+        selectedCollectionStickersFlow,
         activeJobFlow,
         activeJobItemsFlow,
         errorFlow
@@ -95,10 +106,12 @@ class LibraryViewModel @Inject constructor(
             recents = values[3] as List<StickerWithAsset>,
             packs = values[4] as List<StickerPack>,
             collections = values[5] as List<Collection>,
-            activeJob = values[6] as ImportJob?,
-            activeJobItems = values[7] as List<ImportJobItem>,
+            selectedCollection = values[6] as Collection?,
+            selectedCollectionStickers = values[7] as List<StickerWithAsset>,
+            activeJob = values[8] as ImportJob?,
+            activeJobItems = values[9] as List<ImportJobItem>,
             isLoading = false,
-            errorMessage = values[8] as String?
+            errorMessage = values[10] as String?
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LibraryUiState(isLoading = true))
 
@@ -135,9 +148,22 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    fun selectCollection(collection: Collection?) {
+        selectedCollectionFlow.value = collection
+    }
+
+    suspend fun getCollectionIdsForSticker(stickerId: String): Set<String> =
+        stickerRepository.getCollectionIdsForSticker(stickerId).toSet()
+
     fun addStickerToCollection(collectionId: String, stickerId: String) {
         viewModelScope.launch {
             stickerRepository.addStickerToCollection(collectionId, stickerId)
+        }
+    }
+
+    fun removeStickerFromCollection(collectionId: String, stickerId: String) {
+        viewModelScope.launch {
+            stickerRepository.removeStickerFromCollection(collectionId, stickerId)
         }
     }
 

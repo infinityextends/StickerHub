@@ -48,6 +48,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,7 +81,9 @@ fun LibraryScreen(
     onDeleteSticker: (String) -> Unit,
     onAddTag: (String, String) -> Unit,
     onAddToCollection: (String, String) -> Unit = { _, _ -> },
+    onRemoveFromCollection: (String, String) -> Unit = { _, _ -> },
     onCreateAndAddCollection: (String, String) -> Unit = { _, _ -> },
+    loadStickerCollectionIds: suspend (String) -> Set<String> = { emptySet() },
     onEditSticker: (StickerWithAsset) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -287,6 +290,10 @@ fun LibraryScreen(
         var tagInput by remember { mutableStateOf("") }
         var newCollectionName by remember { mutableStateOf("") }
         var addedBanner by remember { mutableStateOf<String?>(null) }
+        var memberCollectionIds by remember(item.sticker.id) { mutableStateOf<Set<String>>(emptySet()) }
+        LaunchedEffect(item.sticker.id, state.collections) {
+            memberCollectionIds = loadStickerCollectionIds(item.sticker.id)
+        }
         ModalBottomSheet(
             onDismissRequest = { selectedSticker = null },
             containerColor = StickerHubColors.SurfaceCard
@@ -363,7 +370,7 @@ fun LibraryScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Text("Add to Collection", style = MaterialTheme.typography.labelLarge)
+                Text("Collections (tap to add or remove)", style = MaterialTheme.typography.labelLarge)
                 addedBanner?.let { msg ->
                     Text(msg, style = MaterialTheme.typography.labelSmall, color = StickerHubColors.SemanticSuccess)
                 }
@@ -371,13 +378,25 @@ fun LibraryScreen(
                     Spacer(Modifier.height(6.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(state.collections, key = { it.id }) { col ->
+                            val isMember = col.id in memberCollectionIds
                             FilterChip(
-                                selected = false,
+                                selected = isMember,
                                 onClick = {
-                                    onAddToCollection(col.id, item.sticker.id)
-                                    addedBanner = "Added to ${col.name}"
+                                    if (isMember) {
+                                        onRemoveFromCollection(col.id, item.sticker.id)
+                                        memberCollectionIds = memberCollectionIds - col.id
+                                        addedBanner = "Removed from ${col.name}"
+                                    } else {
+                                        onAddToCollection(col.id, item.sticker.id)
+                                        memberCollectionIds = memberCollectionIds + col.id
+                                        addedBanner = "Added to ${col.name}"
+                                    }
                                 },
-                                label = { Text("+ ${col.name}") }
+                                label = { Text(if (isMember) "✓ ${col.name}" else "+ ${col.name}") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = StickerHubColors.AccentSoft,
+                                    selectedLabelColor = StickerHubColors.TextPrimary
+                                )
                             )
                         }
                     }

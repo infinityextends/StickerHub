@@ -154,6 +154,16 @@ class StickerRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun removeStickerFromCollection(collectionId: String, stickerId: String) {
+        db.withTransaction {
+            dao.deleteCollectionItem(collectionId, stickerId)
+            syncFtsRow(stickerId)
+        }
+    }
+
+    override suspend fun getCollectionIdsForSticker(stickerId: String): List<String> =
+        dao.getCollectionIdsForSticker(stickerId)
+
     override suspend fun softDeleteSticker(stickerId: String) {
         db.withTransaction {
             dao.softDeleteSticker(stickerId, nowIso())

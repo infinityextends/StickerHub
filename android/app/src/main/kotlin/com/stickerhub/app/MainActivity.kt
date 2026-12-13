@@ -225,7 +225,9 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 onDeleteSticker = libraryVm::softDeleteSticker,
                 onAddTag = libraryVm::addTag,
                 onAddToCollection = libraryVm::addStickerToCollection,
+                onRemoveFromCollection = libraryVm::removeStickerFromCollection,
                 onCreateAndAddCollection = libraryVm::createCollectionAndAddSticker,
+                loadStickerCollectionIds = libraryVm::getCollectionIdsForSticker,
                 onEditSticker = { item ->
                     editorPhotoUri = Uri.fromFile(libraryVm.resolveOriginalFile(item))
                 },
@@ -233,6 +235,11 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
             )
             TopTab.COLLECTIONS -> CollectionsScreen(
                 collections = libraryState.collections,
+                selectedCollection = libraryState.selectedCollection,
+                selectedCollectionStickers = libraryState.selectedCollectionStickers,
+                resolveFile = libraryVm::resolveDisplayImageFile,
+                onSelectCollection = libraryVm::selectCollection,
+                onRemoveFromCollection = libraryVm::removeStickerFromCollection,
                 onCreateCollection = libraryVm::createCollection,
                 modifier = Modifier.padding(innerPadding)
             )

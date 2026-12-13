@@ -131,6 +131,12 @@ interface StickerDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCollectionItem(item: CollectionItemEntity)
 
+    @Query("DELETE FROM collection_items WHERE collection_id = :collectionId AND sticker_id = :stickerId")
+    suspend fun deleteCollectionItem(collectionId: String, stickerId: String)
+
+    @Query("SELECT collection_id FROM collection_items WHERE sticker_id = :stickerId")
+    suspend fun getCollectionIdsForSticker(stickerId: String): List<String>
+
     @Query("SELECT * FROM collection_items")
     suspend fun getAllCollectionItems(): List<CollectionItemEntity>
 

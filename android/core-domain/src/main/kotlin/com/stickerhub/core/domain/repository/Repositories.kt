@@ -29,6 +29,8 @@ interface StickerRepository {
     suspend fun removeTag(stickerId: String, tag: String)
     suspend fun createCollection(name: String, description: String?): Collection
     suspend fun addStickerToCollection(collectionId: String, stickerId: String)
+    suspend fun removeStickerFromCollection(collectionId: String, stickerId: String)
+    suspend fun getCollectionIdsForSticker(stickerId: String): List<String>
     suspend fun softDeleteSticker(stickerId: String)
     suspend fun emptyTrashAndCollectOrphans(): Int
     suspend fun rebuildFtsIndex()
