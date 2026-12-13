@@ -113,6 +113,7 @@ private enum class TopTab(val label: String) {
 private fun StickerHubRoot(initialSharedUris: List<Uri>) {
     var currentTab by remember { mutableStateOf(TopTab.LIBRARY) }
     var showImportSheet by remember { mutableStateOf(false) }
+    var whatsappOnlyToday by remember { mutableStateOf(false) }
     val libraryVm: LibraryViewModel = hiltViewModel()
     val settingsVm: SettingsViewModel = hiltViewModel()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -147,7 +148,12 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
         if (treeUri != null) {
-            libraryVm.enqueueFolderImport(treeUri, "whatsapp", "WhatsApp Stickers")
+            libraryVm.enqueueFolderImport(
+                treeUri = treeUri,
+                sourceType = "whatsapp",
+                packName = if (whatsappOnlyToday) "WhatsApp Personal (Today)" else "WhatsApp Stickers",
+                onlyToday = whatsappOnlyToday
+            )
         }
     }
 
@@ -260,10 +266,24 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                     }
                 )
                 ImportSourceOption(
-                    title = "WhatsApp Stickers Folder",
-                    subtitle = "Select Android/media/.../WhatsApp Stickers to import all at once",
+                    title = "WhatsApp Personal (Today Only)",
+                    subtitle = "Send your Starred stickers to 'You' in WhatsApp first, then tap here to import only today's",
                     onClick = {
                         showImportSheet = false
+                        whatsappOnlyToday = true
+                        val hintUri = DocumentsContract.buildDocumentUri(
+                            "com.android.externalstorage.documents",
+                            "primary:Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers"
+                        )
+                        whatsappFolderPicker.launch(hintUri)
+                    }
+                )
+                ImportSourceOption(
+                    title = "WhatsApp Stickers Folder (All)",
+                    subtitle = "Import every sticker cached in WhatsApp Stickers",
+                    onClick = {
+                        showImportSheet = false
+                        whatsappOnlyToday = false
                         val hintUri = DocumentsContract.buildDocumentUri(
                             "com.android.externalstorage.documents",
                             "primary:Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers"

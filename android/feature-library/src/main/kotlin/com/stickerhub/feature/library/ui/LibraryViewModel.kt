@@ -144,8 +144,8 @@ class LibraryViewModel @Inject constructor(
         WorkManager.getInstance(context).enqueue(request)
     }
 
-    fun enqueueFolderImport(treeUri: Uri, sourceType: String, packName: String) {
-        val request = ImportWorker.buildTreeRequest(treeUri, sourceType, packName)
+    fun enqueueFolderImport(treeUri: Uri, sourceType: String, packName: String, onlyToday: Boolean = false) {
+        val request = ImportWorker.buildTreeRequest(treeUri, sourceType, packName, onlyToday)
         WorkManager.getInstance(context).enqueue(request)
     }
 

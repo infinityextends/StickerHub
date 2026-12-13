@@ -60,6 +60,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import coil3.compose.AsyncImage
 import com.stickerhub.core.data.storage.FileStore
 import com.stickerhub.core.domain.model.StickerWithAsset
@@ -85,13 +89,17 @@ import javax.inject.Inject
  * - Zero keystroke logging, zero network permission.
  */
 @AndroidEntryPoint
-class StickerInputMethodService : InputMethodService(), LifecycleOwner {
+class StickerInputMethodService : InputMethodService(), LifecycleOwner, SavedStateRegistryOwner {
 
     @Inject lateinit var stickerRepository: StickerRepository
     @Inject lateinit var fileStore: FileStore
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle get() = lifecycleRegistry
+
+    private val savedStateRegistryController = SavedStateRegistryController.create(this)
+    override val savedStateRegistry: SavedStateRegistry
+        get() = savedStateRegistryController.savedStateRegistry
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -106,6 +114,7 @@ class StickerInputMethodService : InputMethodService(), LifecycleOwner {
 
     override fun onCreate() {
         super.onCreate()
+        savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         refreshStickers()
     }
@@ -113,8 +122,13 @@ class StickerInputMethodService : InputMethodService(), LifecycleOwner {
     override fun onCreateInputView(): View {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        window?.window?.decorView?.let { decor ->
+            decor.setViewTreeLifecycleOwner(this)
+            decor.setViewTreeSavedStateRegistryOwner(this)
+        }
         return ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@StickerInputMethodService)
+            setViewTreeSavedStateRegistryOwner(this@StickerInputMethodService)
             setContent {
                 val items by stickersFlow.collectAsState()
                 StickerHubTheme {
