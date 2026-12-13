@@ -1,5 +1,6 @@
 package com.stickerhub.feature.library.ui
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -207,27 +208,53 @@ class LibraryViewModel @Inject constructor(
     fun resolveOriginalFile(item: StickerWithAsset): File =
         fileStore.originalFile(item.asset.internalPath)
 
+    fun shareSingleSticker(item: StickerWithAsset) {
+        val file = resolveShareableFile(item)
+        val authority = "${context.packageName}.fileprovider"
+        val uri = FileProvider.getUriForFile(context, authority, file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = item.asset.mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(item.sticker.displayName, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share Sticker").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private fun resolveShareableFile(item: StickerWithAsset): File {
+        item.keyboardPreviewPath?.let { rel ->
+            val f = fileStore.renditionFile(rel)
+            if (f.exists()) return f
+        }
+        val sharedDir = File(fileStore.renditionsDir, "shared_collections").apply { mkdirs() }
+        val ext = item.asset.internalPath.substringAfterLast('.', "png")
+        val target = File(sharedDir, "${item.asset.sha256}.$ext")
+        if (!target.exists()) {
+            fileStore.originalFile(item.asset.internalPath).copyTo(target, overwrite = true)
+        }
+        return target
+    }
+
     fun shareCollectionStickers(collection: Collection, items: List<StickerWithAsset>) {
         if (items.isEmpty()) return
         val authority = "${context.packageName}.fileprovider"
         val uris = ArrayList<Uri>()
+        var clip: ClipData? = null
         for (item in items) {
-            val file = item.keyboardPreviewPath?.let { fileStore.renditionFile(it) }?.takeIf { it.exists() }
-                ?: run {
-                    val sharedDir = File(fileStore.renditionsDir, "shared_collections").apply { mkdirs() }
-                    val ext = item.asset.internalPath.substringAfterLast('.', "png")
-                    val target = File(sharedDir, "${item.asset.sha256}.$ext")
-                    if (!target.exists()) {
-                        fileStore.originalFile(item.asset.internalPath).copyTo(target, overwrite = true)
-                    }
-                    target
-                }
-            uris.add(FileProvider.getUriForFile(context, authority, file))
+            val file = resolveShareableFile(item)
+            val uri = FileProvider.getUriForFile(context, authority, file)
+            uris.add(uri)
+            if (clip == null) {
+                clip = ClipData.newRawUri(collection.name, uri)
+            } else {
+                clip.addItem(ClipData.Item(uri))
+            }
         }
         val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = "image/*"
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             putExtra(Intent.EXTRA_SUBJECT, collection.name)
+            clipData = clip
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(Intent.createChooser(intent, "Share ${collection.name}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -257,6 +284,7 @@ class LibraryViewModel @Inject constructor(
                 type = "application/zip"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_SUBJECT, "${collection.name}.zip")
+                clipData = ClipData.newRawUri("${collection.name}.zip", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(Intent.createChooser(intent, "Share ${collection.name} Pack").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

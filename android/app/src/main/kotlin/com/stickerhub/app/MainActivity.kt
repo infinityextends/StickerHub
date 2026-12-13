@@ -231,6 +231,7 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 onEditSticker = { item ->
                     editorPhotoUri = Uri.fromFile(libraryVm.resolveOriginalFile(item))
                 },
+                onShareSticker = libraryVm::shareSingleSticker,
                 modifier = Modifier.padding(innerPadding)
             )
             TopTab.COLLECTIONS -> CollectionsScreen(

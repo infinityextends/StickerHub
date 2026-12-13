@@ -85,6 +85,7 @@ fun LibraryScreen(
     onCreateAndAddCollection: (String, String) -> Unit = { _, _ -> },
     loadStickerCollectionIds: suspend (String) -> Set<String> = { emptySet() },
     onEditSticker: (StickerWithAsset) -> Unit = {},
+    onShareSticker: (StickerWithAsset) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedSticker by remember { mutableStateOf<StickerWithAsset?>(null) }
@@ -428,19 +429,28 @@ fun LibraryScreen(
                 }
 
                 Spacer(Modifier.height(14.dp))
-                Button(
-                    onClick = {
-                        onEditSticker(item)
-                        selectedSticker = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = StickerHubColors.AccentPrimaryButton,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(StickerHubRadii.Button),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text("Edit in Sticker Studio")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = {
+                            onEditSticker(item)
+                            selectedSticker = null
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = StickerHubColors.AccentPrimaryButton,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(StickerHubRadii.Button),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Text("Edit in Studio")
+                    }
+                    OutlinedButton(
+                        onClick = { onShareSticker(item) },
+                        shape = RoundedCornerShape(StickerHubRadii.Button),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Text("Share Sticker", color = StickerHubColors.TextPrimary)
+                    }
                 }
 
                 Spacer(Modifier.height(8.dp))

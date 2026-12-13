@@ -1,5 +1,6 @@
 package com.stickerhub.keyboard
 
+import android.content.ClipData
 import android.content.ClipDescription
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
@@ -234,6 +235,7 @@ class StickerInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = sticker.asset.mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(sticker.sticker.displayName, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         startActivity(Intent.createChooser(shareIntent, "Share Sticker").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
