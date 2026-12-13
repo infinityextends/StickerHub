@@ -51,6 +51,7 @@ import com.stickerhub.feature.library.theme.StickerHubTheme
 import com.stickerhub.feature.library.ui.CollectionsScreen
 import com.stickerhub.feature.library.ui.LibraryScreen
 import com.stickerhub.feature.library.ui.LibraryViewModel
+import com.stickerhub.feature.library.ui.StickerEditorSheet
 import com.stickerhub.feature.settings.SettingsScreen
 import com.stickerhub.feature.settings.SettingsViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -114,6 +115,7 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
     var currentTab by remember { mutableStateOf(TopTab.LIBRARY) }
     var showImportSheet by remember { mutableStateOf(false) }
     var whatsappOnlyToday by remember { mutableStateOf(false) }
+    var editorPhotoUri by remember { mutableStateOf<Uri?>(null) }
     val libraryVm: LibraryViewModel = hiltViewModel()
     val settingsVm: SettingsViewModel = hiltViewModel()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -132,6 +134,14 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
     ) { uris ->
         if (uris.isNotEmpty()) {
             libraryVm.enqueueImport(uris, "gallery", "Gallery Import")
+        }
+    }
+
+    val studioPhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            editorPhotoUri = uri
         }
     }
 
@@ -214,6 +224,8 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 onToggleFavourite = libraryVm::toggleFavourite,
                 onDeleteSticker = libraryVm::softDeleteSticker,
                 onAddTag = libraryVm::addTag,
+                onAddToCollection = libraryVm::addStickerToCollection,
+                onCreateAndAddCollection = libraryVm::createCollectionAndAddSticker,
                 modifier = Modifier.padding(innerPadding)
             )
             TopTab.COLLECTIONS -> CollectionsScreen(
@@ -247,6 +259,16 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Import Stickers", style = MaterialTheme.typography.titleMedium)
+                ImportSourceOption(
+                    title = "Create Sticker from Photo (Editor)",
+                    subtitle = "Crop, scale, add text & white border to turn any photo into a sticker",
+                    onClick = {
+                        showImportSheet = false
+                        studioPhotoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
+                )
                 ImportSourceOption(
                     title = "Photos & Gallery",
                     subtitle = "Pick PNG, WebP, GIF, or JPEG images from your device",
@@ -303,6 +325,17 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 Spacer(Modifier.height(12.dp))
             }
         }
+    }
+
+    editorPhotoUri?.let { uri ->
+        StickerEditorSheet(
+            photoUri = uri,
+            onDismiss = { editorPhotoUri = null },
+            onSaveSticker = { renderedFile, name ->
+                libraryVm.importCreatedSticker(renderedFile, name)
+                editorPhotoUri = null
+            }
+        )
     }
 }
 

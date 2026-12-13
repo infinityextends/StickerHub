@@ -79,6 +79,8 @@ fun LibraryScreen(
     onToggleFavourite: (String) -> Unit,
     onDeleteSticker: (String) -> Unit,
     onAddTag: (String, String) -> Unit,
+    onAddToCollection: (String, String) -> Unit = { _, _ -> },
+    onCreateAndAddCollection: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var selectedSticker by remember { mutableStateOf<StickerWithAsset?>(null) }
@@ -282,6 +284,8 @@ fun LibraryScreen(
 
     selectedSticker?.let { item ->
         var tagInput by remember { mutableStateOf("") }
+        var newCollectionName by remember { mutableStateOf("") }
+        var addedBanner by remember { mutableStateOf<String?>(null) }
         ModalBottomSheet(
             onDismissRequest = { selectedSticker = null },
             containerColor = StickerHubColors.SurfaceCard
@@ -354,6 +358,52 @@ fun LibraryScreen(
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Add")
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Text("Add to Collection", style = MaterialTheme.typography.labelLarge)
+                addedBanner?.let { msg ->
+                    Text(msg, style = MaterialTheme.typography.labelSmall, color = StickerHubColors.SemanticSuccess)
+                }
+                if (state.collections.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(state.collections, key = { it.id }) { col ->
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    onAddToCollection(col.id, item.sticker.id)
+                                    addedBanner = "Added to ${col.name}"
+                                },
+                                label = { Text("+ ${col.name}") }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newCollectionName,
+                        onValueChange = { newCollectionName = it },
+                        placeholder = { Text("New collection name...") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (newCollectionName.isNotBlank()) {
+                                val colName = newCollectionName.trim()
+                                onCreateAndAddCollection(colName, item.sticker.id)
+                                addedBanner = "Created & added to $colName"
+                                newCollectionName = ""
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = StickerHubColors.AccentPrimaryButton),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Create")
                     }
                 }
 

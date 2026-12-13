@@ -14,7 +14,9 @@ import com.stickerhub.core.domain.model.StickerPack
 import com.stickerhub.core.domain.model.StickerWithAsset
 import com.stickerhub.core.domain.repository.ImportRepository
 import com.stickerhub.core.domain.repository.StickerRepository
+import com.stickerhub.core.importer.ImportPipeline
 import com.stickerhub.core.importer.ImportWorker
+import com.stickerhub.core.importer.StagedImportInput
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +48,7 @@ class LibraryViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val stickerRepository: StickerRepository,
     private val importRepository: ImportRepository,
+    private val importPipeline: ImportPipeline,
     private val fileStore: FileStore
 ) : ViewModel() {
 
@@ -135,6 +138,30 @@ class LibraryViewModel @Inject constructor(
     fun addStickerToCollection(collectionId: String, stickerId: String) {
         viewModelScope.launch {
             stickerRepository.addStickerToCollection(collectionId, stickerId)
+        }
+    }
+
+    fun createCollectionAndAddSticker(name: String, stickerId: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val col = stickerRepository.createCollection(name, null)
+            stickerRepository.addStickerToCollection(col.id, stickerId)
+        }
+    }
+
+    fun importCreatedSticker(renderedPng: File, displayName: String) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                importPipeline.runImportJob(
+                    sourceType = "studio",
+                    packName = "Created Stickers",
+                    inputs = listOf(
+                        StagedImportInput("$displayName.png") { renderedPng.inputStream() }
+                    )
+                )
+            } finally {
+                renderedPng.delete()
+            }
         }
     }
 
