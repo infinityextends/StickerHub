@@ -51,7 +51,6 @@ class LibraryViewModel @Inject constructor(
 
     private val queryFlow = MutableStateFlow("")
     private val filterFlow = MutableStateFlow(LibraryFilter.ALL)
-    private val activeJobIdFlow = MutableStateFlow<String?>(null)
     private val errorFlow = MutableStateFlow<String?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,15 +60,18 @@ class LibraryViewModel @Inject constructor(
         stickerRepository.observeLibrary(filter, query)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val activeJobFlow = activeJobIdFlow.flatMapLatest { id ->
-        if (id == null) kotlinx.coroutines.flow.flowOf(null) else importRepository.observeJob(id)
-    }
+    private val activeJobFlow = importRepository.observeRecentJobs()
+        .flatMapLatest { jobs ->
+            val latest = jobs.firstOrNull()
+            if (latest == null) kotlinx.coroutines.flow.flowOf(null) else importRepository.observeJob(latest.id)
+        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val activeJobItemsFlow = activeJobIdFlow.flatMapLatest { id ->
-        if (id == null) kotlinx.coroutines.flow.flowOf(emptyList()) else importRepository.observeJobItems(id)
-    }
+    private val activeJobItemsFlow = importRepository.observeRecentJobs()
+        .flatMapLatest { jobs ->
+            val latest = jobs.firstOrNull()
+            if (latest == null) kotlinx.coroutines.flow.flowOf(emptyList()) else importRepository.observeJobItems(latest.id)
+        }
 
     val uiState: StateFlow<LibraryUiState> = combine(
         queryFlow,
@@ -139,6 +141,11 @@ class LibraryViewModel @Inject constructor(
     fun enqueueImport(uris: List<Uri>, sourceType: String, packName: String) {
         if (uris.isEmpty()) return
         val request = ImportWorker.buildRequest(uris, sourceType, packName)
+        WorkManager.getInstance(context).enqueue(request)
+    }
+
+    fun enqueueFolderImport(treeUri: Uri, sourceType: String, packName: String) {
+        val request = ImportWorker.buildTreeRequest(treeUri, sourceType, packName)
         WorkManager.getInstance(context).enqueue(request)
     }
 

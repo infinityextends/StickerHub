@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Warm alabaster peeled-corner sticker badge -->
+    <path
+        android:fillColor="#FAF9F6"
+        android:pathData="M34,26 L70,26 C76.6,26 82,31.4 82,38 L82,62 L62,82 L34,82 C27.4,82 22,76.6 22,70 L22,38 C22,31.4 27.4,26 34,26 Z" />
+    <!-- Folded corner accent -->
+    <path
+        android:fillColor="#E6E2D8"
+        android:pathData="M62,62 L82,62 L62,82 Z" />
+    <!-- Friendly minimal eyes + smile -->
+    <path
+        android:fillColor="#1F1E1C"
+        android:pathData="M41,47 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#1F1E1C"
+        android:pathData="M61,47 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:strokeColor="#B85A3B"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M42,58 Q51,66 60,58" />
+</vector>

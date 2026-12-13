@@ -184,6 +184,35 @@ fun LibraryScreen(
 
         Spacer(Modifier.height(8.dp))
 
+        state.activeJob?.let { job ->
+            val bg = when (job.status) {
+                com.stickerhub.core.domain.model.ImportJobStatus.COMPLETED -> StickerHubColors.AccentSoft
+                com.stickerhub.core.domain.model.ImportJobStatus.PARTIAL -> StickerHubColors.AccentSoft
+                com.stickerhub.core.domain.model.ImportJobStatus.FAILED -> StickerHubColors.SemanticDanger.copy(alpha = 0.12f)
+                else -> StickerHubColors.SurfaceSubtle
+            }
+            Surface(
+                color = bg,
+                shape = RoundedCornerShape(StickerHubRadii.Chip),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            ) {
+                Text(
+                    text = when (job.status) {
+                        com.stickerhub.core.domain.model.ImportJobStatus.RUNNING,
+                        com.stickerhub.core.domain.model.ImportJobStatus.QUEUED ->
+                            "Importing ${job.processedItems}/${job.totalItems} stickers..."
+                        com.stickerhub.core.domain.model.ImportJobStatus.COMPLETED ->
+                            "Imported ${job.processedItems} sticker(s)"
+                        com.stickerhub.core.domain.model.ImportJobStatus.PARTIAL ->
+                            "Imported ${job.processedItems}, ${job.failedItems} unsupported/skipped"
+                        else -> "Import ${job.status.name.lowercase()} (${job.failedItems} failed)"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+
         when {
             state.isLoading -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

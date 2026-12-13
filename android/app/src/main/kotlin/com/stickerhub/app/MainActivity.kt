@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,12 +12,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -30,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.stickerhub.feature.library.theme.StickerHubColors
 import com.stickerhub.feature.library.theme.StickerHubTheme
@@ -93,11 +108,14 @@ private enum class TopTab(val label: String) {
     SETTINGS("Settings")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StickerHubRoot(initialSharedUris: List<Uri>) {
     var currentTab by remember { mutableStateOf(TopTab.LIBRARY) }
+    var showImportSheet by remember { mutableStateOf(false) }
     val libraryVm: LibraryViewModel = hiltViewModel()
     val settingsVm: SettingsViewModel = hiltViewModel()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val libraryState by libraryVm.uiState.collectAsState()
     val settingsState by settingsVm.uiState.collectAsState()
@@ -113,6 +131,23 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
     ) { uris ->
         if (uris.isNotEmpty()) {
             libraryVm.enqueueImport(uris, "gallery", "Gallery Import")
+        }
+    }
+
+    val filesOrZipPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val isZip = uris.any { it.toString().lowercase().endsWith(".zip") }
+            libraryVm.enqueueImport(uris, if (isZip) "zip" else "files", if (isZip) "ZIP Pack" else "Imported Files")
+        }
+    }
+
+    val whatsappFolderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) {
+            libraryVm.enqueueFolderImport(treeUri, "whatsapp", "WhatsApp Stickers")
         }
     }
 
@@ -169,11 +204,7 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 resolveFile = libraryVm::resolveDisplayImageFile,
                 onQueryChange = libraryVm::onQueryChange,
                 onFilterChange = libraryVm::onFilterChange,
-                onImportClick = {
-                    photoPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                },
+                onImportClick = { showImportSheet = true },
                 onToggleFavourite = libraryVm::toggleFavourite,
                 onDeleteSticker = libraryVm::softDeleteSticker,
                 onAddTag = libraryVm::addTag,
@@ -195,6 +226,83 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 onCancelRestore = settingsVm::cancelRestorePreview,
                 modifier = Modifier.padding(innerPadding)
             )
+        }
+    }
+
+    if (showImportSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showImportSheet = false },
+            containerColor = StickerHubColors.SurfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Import Stickers", style = MaterialTheme.typography.titleMedium)
+                ImportSourceOption(
+                    title = "Photos & Gallery",
+                    subtitle = "Pick PNG, WebP, GIF, or JPEG images from your device",
+                    onClick = {
+                        showImportSheet = false
+                        photoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
+                )
+                ImportSourceOption(
+                    title = "Files & ZIP Packs",
+                    subtitle = "Import sticker files or .zip packs",
+                    onClick = {
+                        showImportSheet = false
+                        filesOrZipPicker.launch(arrayOf("image/*", "application/zip", "application/octet-stream"))
+                    }
+                )
+                ImportSourceOption(
+                    title = "WhatsApp Stickers Folder",
+                    subtitle = "Select Android/media/.../WhatsApp Stickers to import all at once",
+                    onClick = {
+                        showImportSheet = false
+                        val hintUri = DocumentsContract.buildDocumentUri(
+                            "com.android.externalstorage.documents",
+                            "primary:Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers"
+                        )
+                        whatsappFolderPicker.launch(hintUri)
+                    }
+                )
+                ImportSourceOption(
+                    title = "Telegram / Other Apps",
+                    subtitle = "Open Telegram or any app, tap Share -> StickerHub",
+                    onClick = {
+                        showImportSheet = false
+                        val tg = context.packageManager.getLaunchIntentForPackage("org.telegram.messenger")
+                        if (tg != null) context.startActivity(tg)
+                    }
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportSourceOption(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = StickerHubColors.SurfaceCanvas),
+        border = BorderStroke(1.dp, StickerHubColors.BorderHairline)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.labelLarge, color = StickerHubColors.TextSecondary)
         }
     }
 }

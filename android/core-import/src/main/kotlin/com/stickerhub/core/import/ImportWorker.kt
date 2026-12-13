@@ -2,6 +2,7 @@ package com.stickerhub.core.importer
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -26,13 +27,46 @@ class ImportWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val uriStrings = inputData.getStringArray(KEY_URIS)?.toList().orEmpty()
+        val treeUriString = inputData.getString(KEY_TREE_URI)
         val sourceType = inputData.getString(KEY_SOURCE_TYPE) ?: "files"
         val packName = inputData.getString(KEY_PACK_NAME) ?: "Imported Stickers"
-        if (uriStrings.isEmpty()) return Result.failure()
+        if (uriStrings.isEmpty() && treeUriString.isNullOrBlank()) return Result.failure()
 
         val stagingJob = "work_${UUID.randomUUID()}"
         return try {
             val inputs = mutableListOf<StagedImportInput>()
+            if (!treeUriString.isNullOrBlank()) {
+                val treeUri = Uri.parse(treeUriString)
+                val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                    treeUri,
+                    DocumentsContract.getTreeDocumentId(treeUri)
+                )
+                appContext.contentResolver.query(
+                    childrenUri,
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE
+                    ),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val docId = cursor.getString(0) ?: continue
+                        val name = cursor.getString(1) ?: "sticker"
+                        val mime = cursor.getString(2) ?: ""
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
+                        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                        inputs.add(
+                            StagedImportInput(name) {
+                                appContext.contentResolver.openInputStream(docUri)
+                                    ?: error("Unable to open document: $name")
+                            }
+                        )
+                    }
+                }
+            }
             for (uriStr in uriStrings) {
                 val uri = Uri.parse(uriStr)
                 val label = resolveDisplayName(uri)
@@ -78,6 +112,7 @@ class ImportWorker @AssistedInject constructor(
 
     companion object {
         const val KEY_URIS = "key_uris"
+        const val KEY_TREE_URI = "key_tree_uri"
         const val KEY_SOURCE_TYPE = "key_source_type"
         const val KEY_PACK_NAME = "key_pack_name"
         const val KEY_JOB_ID = "key_job_id"
@@ -88,6 +123,18 @@ class ImportWorker @AssistedInject constructor(
                 .setInputData(
                     Data.Builder()
                         .putStringArray(KEY_URIS, uris.map { it.toString() }.toTypedArray())
+                        .putString(KEY_SOURCE_TYPE, sourceType)
+                        .putString(KEY_PACK_NAME, packName)
+                        .build()
+                )
+                .build()
+
+        fun buildTreeRequest(treeUri: Uri, sourceType: String, packName: String) =
+            OneTimeWorkRequestBuilder<ImportWorker>()
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .setInputData(
+                    Data.Builder()
+                        .putString(KEY_TREE_URI, treeUri.toString())
                         .putString(KEY_SOURCE_TYPE, sourceType)
                         .putString(KEY_PACK_NAME, packName)
                         .build()
