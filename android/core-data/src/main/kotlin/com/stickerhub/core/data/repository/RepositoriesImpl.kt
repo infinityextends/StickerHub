@@ -287,6 +287,11 @@ class StorageCleanupRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteAllAppDataConfirmed() {
+        db.stickerDao().executeRaw(SimpleSQLiteQuery("DELETE FROM sticker_fts"))
+        db.stickerDao().executeRaw(SimpleSQLiteQuery("DELETE FROM collection_items"))
+        db.stickerDao().executeRaw(SimpleSQLiteQuery("DELETE FROM sticker_tags"))
+        db.stickerDao().executeRaw(SimpleSQLiteQuery("DELETE FROM stickers"))
+        db.stickerDao().executeRaw(SimpleSQLiteQuery("DELETE FROM assets"))
         db.clearAllTables()
         fileStore.wipeAllDataForUserReset()
     }

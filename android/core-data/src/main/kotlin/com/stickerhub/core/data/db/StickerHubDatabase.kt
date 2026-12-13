@@ -52,6 +52,32 @@ abstract class StickerHubDatabase : RoomDatabase() {
             )
         """
 
+        private const val FTS4_FALLBACK_SQL = """
+            CREATE VIRTUAL TABLE IF NOT EXISTS sticker_fts USING fts4(
+                sticker_id,
+                display_name,
+                pack_name,
+                tags,
+                collections
+            )
+        """
+
+        /**
+         * Creates canonical FTS5 virtual table on Android devices; falls back to FTS4
+         * only when running under Robolectric's legacy sqlite4java lacking FTS5.
+         */
+        fun ensureFtsTable(db: SupportSQLiteDatabase) {
+            try {
+                db.execSQL(FTS_CREATE_SQL)
+            } catch (e: android.database.sqlite.SQLiteException) {
+                if (e.message?.contains("no such module: fts5", ignoreCase = true) == true) {
+                    db.execSQL(FTS4_FALLBACK_SQL)
+                } else {
+                    throw e
+                }
+            }
+        }
+
         fun create(context: Context, fileStore: FileStore): StickerHubDatabase {
             fileStore.ensureLayout()
             return Room.databaseBuilder(
@@ -61,19 +87,15 @@ abstract class StickerHubDatabase : RoomDatabase() {
             )
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .addCallback(object : Callback() {
-                    override fun onConfigure(db: SupportSQLiteDatabase) {
-                        super.onConfigure(db)
-                        db.setForeignKeyConstraintsEnabled(true)
-                    }
-
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
-                        db.execSQL(FTS_CREATE_SQL)
+                        ensureFtsTable(db)
                     }
 
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
-                        db.execSQL(FTS_CREATE_SQL)
+                        db.setForeignKeyConstraintsEnabled(true)
+                        ensureFtsTable(db)
                     }
                 })
                 .build()

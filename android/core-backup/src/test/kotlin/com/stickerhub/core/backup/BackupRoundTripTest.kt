@@ -22,11 +22,13 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.SQLiteMode
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class BackupRoundTripTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
@@ -42,11 +44,11 @@ class BackupRoundTripTest {
         db = Room.inMemoryDatabaseBuilder(context, StickerHubDatabase::class.java)
             .allowMainThreadQueries()
             .addCallback(object : androidx.room.RoomDatabase.Callback() {
-                override fun onConfigure(db: SupportSQLiteDatabase) {
-                    db.setForeignKeyConstraintsEnabled(true)
-                }
                 override fun onCreate(db: SupportSQLiteDatabase) {
-                    db.execSQL(StickerHubDatabase.FTS_CREATE_SQL)
+                    StickerHubDatabase.ensureFtsTable(db)
+                }
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    db.setForeignKeyConstraintsEnabled(true)
                 }
             })
             .build()
@@ -81,11 +83,28 @@ class BackupRoundTripTest {
         assertEquals(0, preview.newStickersCount)
         assertEquals(1, preview.collectionsCount)
 
-        // Wipe DB & restore into clean DB
-        db.clearAllTables()
-        val restoreResult = backupRepo.restoreFromStream(ByteArrayInputStream(baos.toByteArray()))
-        assertEquals(1, restoreResult.newStickersCount)
-        assertEquals(1, dao.countAssets())
-        assertTrue(fileStore.originalFile(relPath).exists())
+        // Restore into a brand-new device DB & FileStore (cross-device round-trip)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val targetFileStore = FileStore(tempFolder.newFolder("target_stickerhub")).apply { ensureLayout() }
+        val targetDb = Room.inMemoryDatabaseBuilder(context, StickerHubDatabase::class.java)
+            .allowMainThreadQueries()
+            .addCallback(object : androidx.room.RoomDatabase.Callback() {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    StickerHubDatabase.ensureFtsTable(db)
+                }
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    db.setForeignKeyConstraintsEnabled(true)
+                }
+            })
+            .build()
+        try {
+            val targetBackupRepo = BackupRepositoryImpl(context, targetDb, targetFileStore, StickerRepositoryImpl(targetDb, targetFileStore))
+            val restoreResult = targetBackupRepo.restoreFromStream(ByteArrayInputStream(baos.toByteArray()))
+            assertEquals(1, restoreResult.newStickersCount)
+            assertEquals(1, targetDb.stickerDao().countAssets())
+            assertTrue(targetFileStore.originalFile(relPath).exists())
+        } finally {
+            targetDb.close()
+        }
     }
 }

@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.stickerhub.core.import"
+    namespace = "com.stickerhub.core.importer"
     compileSdk = 36
 
     defaultConfig {

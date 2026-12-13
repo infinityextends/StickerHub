@@ -14,7 +14,7 @@ import com.stickerhub.core.domain.model.StickerPack
 import com.stickerhub.core.domain.model.StickerWithAsset
 import com.stickerhub.core.domain.repository.ImportRepository
 import com.stickerhub.core.domain.repository.StickerRepository
-import com.stickerhub.core.import.ImportWorker
+import com.stickerhub.core.importer.ImportWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi

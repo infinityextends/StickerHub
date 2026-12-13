@@ -86,6 +86,7 @@ data class CollectionEntity(
 @Entity(
     tableName = "collection_items",
     primaryKeys = ["collection_id", "sticker_id"],
+    indices = [Index(value = ["sticker_id"])],
     foreignKeys = [
         ForeignKey(
             entity = CollectionEntity::class,
@@ -128,6 +129,7 @@ data class StickerTagEntity(
 
 @Entity(
     tableName = "asset_sources",
+    indices = [Index(value = ["asset_id"])],
     foreignKeys = [
         ForeignKey(
             entity = AssetEntity::class,
@@ -187,6 +189,10 @@ data class ImportJobEntity(
 
 @Entity(
     tableName = "import_job_items",
+    indices = [
+        Index(value = ["job_id"]),
+        Index(value = ["asset_id"])
+    ],
     foreignKeys = [
         ForeignKey(
             entity = ImportJobEntity::class,

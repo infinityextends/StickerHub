@@ -15,8 +15,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.SQLiteMode
 
 @RunWith(RobolectricTestRunner::class)
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class StickerDatabaseTest {
     private lateinit var db: StickerHubDatabase
 
@@ -26,12 +28,12 @@ class StickerDatabaseTest {
         db = Room.inMemoryDatabaseBuilder(context, StickerHubDatabase::class.java)
             .allowMainThreadQueries()
             .addCallback(object : RoomDatabaseCallbackHelper() {
-                override fun onConfigure(db: SupportSQLiteDatabase) {
-                    db.setForeignKeyConstraintsEnabled(true)
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    StickerHubDatabase.ensureFtsTable(db)
                 }
 
-                override fun onCreate(db: SupportSQLiteDatabase) {
-                    db.execSQL(StickerHubDatabase.FTS_CREATE_SQL)
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    db.setForeignKeyConstraintsEnabled(true)
                 }
             })
             .build()

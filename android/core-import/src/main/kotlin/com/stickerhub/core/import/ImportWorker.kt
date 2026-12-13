@@ -1,4 +1,4 @@
-package com.stickerhub.core.import
+package com.stickerhub.core.importer
 
 import android.content.Context
 import android.net.Uri

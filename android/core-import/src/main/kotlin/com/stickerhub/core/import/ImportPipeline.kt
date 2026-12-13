@@ -1,4 +1,4 @@
-package com.stickerhub.core.import
+package com.stickerhub.core.importer
 
 import androidx.room.withTransaction
 import com.stickerhub.core.data.db.StickerHubDatabase

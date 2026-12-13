@@ -1,4 +1,4 @@
-package com.stickerhub.core.import
+package com.stickerhub.core.importer
 
 import com.stickerhub.core.domain.model.ResourceBudgets
 import com.stickerhub.core.domain.model.StickerHubErrorCode
