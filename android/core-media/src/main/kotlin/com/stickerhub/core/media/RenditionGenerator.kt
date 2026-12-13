@@ -2,6 +2,8 @@ package com.stickerhub.core.media
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import com.stickerhub.core.data.db.entity.RenditionEntity
 import com.stickerhub.core.data.storage.FileStore
 import com.stickerhub.core.domain.model.MediaFormat
@@ -108,8 +110,27 @@ class RenditionGenerator @Inject constructor(
     ): Pair<Int, Int> {
         val sampleSize = computeInSampleSize(metadata.width, metadata.height, maxEdge)
         val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val decoded = BitmapFactory.decodeFile(source.absolutePath, opts)
+        val rawDecoded = BitmapFactory.decodeFile(source.absolutePath, opts)
             ?: return metadata.width to metadata.height
+        val orientation = runCatching {
+            ExifInterface(source.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val decoded = if (orientation != ExifInterface.ORIENTATION_NORMAL && orientation != ExifInterface.ORIENTATION_UNDEFINED) {
+            val m = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            }
+            Bitmap.createBitmap(rawDecoded, 0, 0, rawDecoded.width, rawDecoded.height, m, true).also {
+                if (it !== rawDecoded) rawDecoded.recycle()
+            }
+        } else {
+            rawDecoded
+        }
         val scale = minOf(1f, maxEdge.toFloat() / maxOf(decoded.width, decoded.height).toFloat())
         val targetW = maxOf(1, (decoded.width * scale).toInt())
         val targetH = maxOf(1, (decoded.height * scale).toInt())

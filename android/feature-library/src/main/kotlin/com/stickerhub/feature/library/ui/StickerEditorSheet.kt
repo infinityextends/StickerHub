@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas as ComposeCanvas
@@ -630,8 +631,12 @@ private fun renderStickerPng(
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, boundsOpts) }
     val sample = maxOf(1, maxOf(boundsOpts.outWidth, boundsOpts.outHeight) / 1024)
     val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-    val src = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
+    val rawSrc = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
         ?: return null
+    val exifOrientation = context.contentResolver.openInputStream(uri)?.use {
+        ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    } ?: ExifInterface.ORIENTATION_NORMAL
+    val src = applyExifOrientation(rawSrc, exifOrientation)
 
     val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
@@ -734,20 +739,22 @@ private fun renderStickerPng(
             color = textColorArgb
         }
 
+        val baselineY = cy - (fillPaint.descent() + fillPaint.ascent()) / 2f
+
         when (textStyleMode) {
             TextStyleMode.PILL -> {
                 val tw = fillPaint.measureText(overlayText)
                 val pillRect = RectF(
                     cx - tw / 2f - 22f,
-                    cy - pxSize * 0.85f,
+                    baselineY + fillPaint.ascent() - 10f,
                     cx + tw / 2f + 22f,
-                    cy + pxSize * 0.35f
+                    baselineY + fillPaint.descent() + 10f
                 )
                 val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = android.graphics.Color.argb(216, 31, 30, 28)
                 }
                 canvas.drawRoundRect(pillRect, 20f, 20f, pillPaint)
-                canvas.drawText(overlayText, cx, cy, fillPaint)
+                canvas.drawText(overlayText, cx, baselineY, fillPaint)
             }
             TextStyleMode.OUTLINED -> {
                 val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -758,11 +765,11 @@ private fun renderStickerPng(
                     strokeWidth = 8f
                     color = android.graphics.Color.BLACK
                 }
-                canvas.drawText(overlayText, cx, cy, strokePaint)
-                canvas.drawText(overlayText, cx, cy, fillPaint)
+                canvas.drawText(overlayText, cx, baselineY, strokePaint)
+                canvas.drawText(overlayText, cx, baselineY, fillPaint)
             }
             TextStyleMode.PLAIN -> {
-                canvas.drawText(overlayText, cx, cy, fillPaint)
+                canvas.drawText(overlayText, cx, baselineY, fillPaint)
             }
         }
         canvas.restore()
@@ -783,4 +790,27 @@ private fun renderStickerPng(
     FileOutputStream(outFile).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
     out.recycle()
     return outFile
+}
+
+private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.postRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.postRotate(270f)
+            matrix.postScale(-1f, 1f)
+        }
+        else -> return bitmap
+    }
+    val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    if (rotated !== bitmap) bitmap.recycle()
+    return rotated
 }
