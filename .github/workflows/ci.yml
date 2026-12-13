@@ -27,7 +27,9 @@ jobs:
           java-version: "17"
       - name: Run Android tests & build debug APK
         working-directory: android
-        run: ./gradlew :core-domain:test testDebugUnitTest assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew :core-domain:test testDebugUnitTest assembleDebug
 
   ios:
     runs-on: macos-15

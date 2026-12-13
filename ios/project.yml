@@ -19,7 +19,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.stickerhub.app
         SWIFT_VERSION: "6.0"
         INFOPLIST_FILE: StickerHubApp/Info.plist
-        GENERATE_INFOPLIST_FILE: YES
+        GENERATE_INFOPLIST_FILE: NO
     dependencies:
       - package: StickerHubCore
       - package: StickerHubMedia
