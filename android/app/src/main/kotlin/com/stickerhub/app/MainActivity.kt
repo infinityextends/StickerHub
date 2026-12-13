@@ -252,6 +252,7 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 onOpenKeyboardSettingsClick = settingsVm::openAndroidKeyboardSettings,
                 onConfirmRestore = settingsVm::confirmRestore,
                 onCancelRestore = settingsVm::cancelRestorePreview,
+                onDeleteAllDataConfirmed = settingsVm::deleteAllAppData,
                 modifier = Modifier.padding(innerPadding)
             )
         }

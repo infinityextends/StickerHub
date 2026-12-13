@@ -125,4 +125,14 @@ class SettingsViewModel @Inject constructor(
         }
         context.startActivity(intent)
     }
+
+    fun deleteAllAppData() {
+        viewModelScope.launch {
+            storageRepo.deleteAllAppDataConfirmed()
+            _uiState.value = _uiState.value.copy(
+                stats = storageRepo.getStorageStats(),
+                statusMessage = "All local stickers, collections, and caches deleted."
+            )
+        }
+    }
 }

@@ -12,10 +12,13 @@ import com.stickerhub.core.data.db.entity.StickerEntity
 import com.stickerhub.core.data.db.entity.StickerPackEntity
 import com.stickerhub.core.data.repository.StickerRepositoryImpl
 import com.stickerhub.core.data.storage.FileStore
+import com.stickerhub.core.domain.model.StickerHubErrorCode
+import com.stickerhub.core.domain.model.StickerHubException
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -26,6 +29,9 @@ import org.robolectric.annotation.SQLiteMode
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
@@ -105,6 +111,45 @@ class BackupRoundTripTest {
             assertTrue(targetFileStore.originalFile(relPath).exists())
         } finally {
             targetDb.close()
+        }
+    }
+
+    @Test
+    fun `tampered backup zip fails checksum verification before touching database`() = runTest {
+        val tmp = tempFolder.newFile("orig.png").apply { writeBytes(byteArrayOf(10, 20, 30, 40)) }
+        val sha = FileStore.sha256Hex(tmp)
+        val relPath = fileStore.promoteToOriginal(tmp, sha, "png")
+        val now = "2026-12-13T11:00:00Z"
+
+        db.stickerDao().insertAsset(AssetEntity("a1", sha, relPath, "image/png", 4L, 64, 64, createdAt = now))
+        db.stickerDao().insertSticker(StickerEntity("s1", "a1", null, "Orig", createdAt = now, updatedAt = now))
+
+        val baos = ByteArrayOutputStream()
+        backupRepo.exportToStream(baos)
+
+        // Tamper 1 byte in assets/originals/ inside the ZIP
+        val tamperedBaos = ByteArrayOutputStream()
+        ZipInputStream(ByteArrayInputStream(baos.toByteArray())).use { zis ->
+            ZipOutputStream(tamperedBaos).use { zos ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    zos.putNextEntry(ZipEntry(entry.name))
+                    val bytes = zis.readBytes()
+                    if (entry.name.startsWith("assets/originals/") && bytes.isNotEmpty()) {
+                        bytes[0] = (bytes[0].toInt() xor 0xFF).toByte()
+                    }
+                    zos.write(bytes)
+                    zos.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+        }
+
+        try {
+            backupRepo.previewFromStream(ByteArrayInputStream(tamperedBaos.toByteArray()))
+            fail("Expected ERR_CORRUPT_MEDIA on tampered backup")
+        } catch (e: StickerHubException) {
+            assertEquals(StickerHubErrorCode.ERR_CORRUPT_MEDIA, e.code)
         }
     }
 }

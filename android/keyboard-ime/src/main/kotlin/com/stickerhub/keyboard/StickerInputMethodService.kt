@@ -77,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
@@ -106,9 +107,11 @@ class StickerInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
     private var currentEditorInfo: EditorInfo? = null
     private var acceptedMimes: Array<String> = emptyArray()
 
+    private enum class KbFilter { ALL, RECENTS, FAVS, ANIMATED }
+
     private val stickersFlow = MutableStateFlow<List<StickerWithAsset>>(emptyList())
     private var searchQuery by mutableStateOf("")
-    private var animatedOnly by mutableStateOf(false)
+    private var kbFilter by mutableStateOf(KbFilter.ALL)
     private var feedbackText by mutableStateOf<String?>(null)
     private var fallbackSticker by mutableStateOf<StickerWithAsset?>(null)
 
@@ -135,15 +138,15 @@ class StickerInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
                     KeyboardPanel(
                         stickers = items,
                         query = searchQuery,
-                        animatedOnly = animatedOnly,
+                        activeFilter = kbFilter,
                         feedbackText = feedbackText,
                         showShareFallback = fallbackSticker != null,
                         onQueryChange = {
                             searchQuery = it
                             refreshStickers()
                         },
-                        onToggleAnimated = {
-                            animatedOnly = !animatedOnly
+                        onFilterChange = {
+                            kbFilter = it
                             refreshStickers()
                         },
                         onSwitchIme = { switchToPreviousOrNextIme() },
@@ -173,11 +176,23 @@ class StickerInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
 
     private fun refreshStickers() {
         scope.launch {
-            stickersFlow.value = stickerRepository.searchStickers(
-                query = searchQuery,
-                animatedOnly = animatedOnly,
-                limit = 60
-            )
+            stickersFlow.value = when {
+                searchQuery.isNotBlank() -> stickerRepository.searchStickers(
+                    query = searchQuery,
+                    animatedOnly = kbFilter == KbFilter.ANIMATED,
+                    limit = 60
+                )
+                kbFilter == KbFilter.RECENTS -> stickerRepository.observeRecents(40).first()
+                kbFilter == KbFilter.FAVS -> stickerRepository.observeLibrary(
+                    com.stickerhub.core.domain.model.LibraryFilter.FAVOURITES,
+                    ""
+                ).first()
+                else -> stickerRepository.searchStickers(
+                    query = "",
+                    animatedOnly = kbFilter == KbFilter.ANIMATED,
+                    limit = 60
+                )
+            }
         }
     }
 
@@ -252,11 +267,11 @@ class StickerInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
 private fun KeyboardPanel(
     stickers: List<StickerWithAsset>,
     query: String,
-    animatedOnly: Boolean,
+    activeFilter: StickerInputMethodService.KbFilter,
     feedbackText: String?,
     showShareFallback: Boolean,
     onQueryChange: (String) -> Unit,
-    onToggleAnimated: () -> Unit,
+    onFilterChange: (StickerInputMethodService.KbFilter) -> Unit,
     onSwitchIme: () -> Unit,
     onStickerTap: (StickerWithAsset) -> Unit,
     onShareFallbackTap: () -> Unit,
@@ -265,7 +280,7 @@ private fun KeyboardPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(300.dp)
+            .height(310.dp)
             .background(StickerHubColors.SurfaceSubtle)
             .padding(8.dp)
     ) {
@@ -284,12 +299,24 @@ private fun KeyboardPanel(
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
-            FilterChip(
-                selected = animatedOnly,
-                onClick = onToggleAnimated,
-                label = { Text(if (animatedOnly) "Anim" else "All") },
-                modifier = Modifier.heightIn(min = 48.dp)
-            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                StickerInputMethodService.KbFilter.ALL to "All",
+                StickerInputMethodService.KbFilter.RECENTS to "Recent",
+                StickerInputMethodService.KbFilter.FAVS to "Favs",
+                StickerInputMethodService.KbFilter.ANIMATED to "Anim"
+            ).forEach { (filter, label) ->
+                FilterChip(
+                    selected = activeFilter == filter,
+                    onClick = { onFilterChange(filter) },
+                    label = { Text(label) }
+                )
+            }
         }
 
         Spacer(Modifier.height(6.dp))

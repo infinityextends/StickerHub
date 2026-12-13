@@ -12,26 +12,33 @@
 
 ---
 
-## Gates 1–7 — Android Toolchain Unblocked, Built & Verified [DONE]
+## Gates 1–7 — Android Implementation, Real-Device Verification & Full-Scale Audit [DONE]
 
 ### Toolchain Bootstrapped Locally
 - Gradle 8.11.1 (`%LOCALAPPDATA%\gradle\gradle-8.11.1`) + Gradle Wrapper (`android/gradlew.bat`)
 - Android SDK (`%LOCALAPPDATA%\Android\Sdk`): `cmdline-tools;latest`, `platform-tools`, `platforms;android-36`, `build-tools;36.0.0`, `build-tools;35.0.0` (JDK 17.0.13)
 
 ### Build & Test Verification (`.\gradlew.bat :core-domain:test testDebugUnitTest assembleDebug`)
-- **Result:** `BUILD SUCCESSFUL in 1m 52s` (357 actionable tasks, exit code 0)
-- **Debug APK Built:** `android/app/build/outputs/apk/debug/app-debug.apk` (18,364,407 bytes)
+- **Result:** `BUILD SUCCESSFUL` (exit code 0)
+- **Debug APK Built & Installed on Physical Device (`motorola_edge_60_fusion`, Android 17 / API 37):** `android/app/build/outputs/apk/debug/app-debug.apk`
 - **Test Suites Executed & Passing:**
   - `:core-domain:test` (`DomainModelsTest`)
-  - `:core-data:testDebugUnitTest` (`FileStoreTest`, `StickerDatabaseTest` with `@SQLiteMode(NATIVE)`, `FtsSearchBenchmarkTest` — 10,000-sticker FTS5 search < 100ms)
+  - `:core-data:testDebugUnitTest` (`FileStoreTest`, `StickerDatabaseTest` with `@SQLiteMode(NATIVE)`, `FtsSearchBenchmarkTest` — 10,000-sticker FTS5 search `< 100ms`, `StickerRepositoryLifecycleTest` — full CRUD, FTS5 sync, collections add/remove, orphan GC, path-traversal guard)
   - `:core-media:testDebugUnitTest` (`MediaValidatorTest` against `spec/test_corpus/`)
   - `:core-import:testDebugUnitTest` (`ZipSecurityValidatorTest` against `zip_slip.zip`, `zip_bomb.zip`, `encrypted.zip`, `valid_pack.zip`; `ImportPipelineIntegrationTest` verifying `PARTIAL` isolation, SHA-256 deduplication, `temp/` cleanup, FTS5)
-  - `:core-backup:testDebugUnitTest` (`BackupRoundTripTest` verifying export + SHA-256 checksums + cross-device merge restore with `@SQLiteMode(NATIVE)`)
+  - `:core-backup:testDebugUnitTest` (`BackupRoundTripTest` verifying export + SHA-256 checksums + cross-device merge restore + tampered-ZIP rejection before DB touch)
   - `:keyboard-ime:testDebugUnitTest` (`MimeNegotiatorTest`)
+
+### Physical Device & Feature Enhancements Verified
+- **Visual QA Fixes Verified (`01_library_empty.png`, `03_settings.png`, `06_library_loaded.png`, `07_keyboard_ime.png`):**
+  - Fixed `#FFFFFF` button text contrast on `#B85A3B`, `SystemBarStyle.light` status bar icons, `#F6E8E2` nav indicator pill, adaptive launcher icon (`ic_launcher`).
+  - Fixed `WorkManagerInitializer` (`HiltWorkerFactory`) and `StickerInputMethodService` `SavedStateRegistryOwner` so IME Compose renders cleanly.
+  - Added 1-tap Import Source Sheet (Photo Editor, Photos, Files/ZIP, WhatsApp Personal Today Only, WhatsApp All, Telegram/Share).
+  - Added Sticker Studio (`StickerEditorSheet`: drag/pan, rotate `0°–360°`, scale, fill colors, cutout styles, white border, movable/inclinable text, `Pen` / `Highlighter` / `Neon` markers, EXIF orientation normalization, baseline centering, edit existing stickers).
+  - Added Interactive Collections (`CollectionsScreen` detail grid + remove, toggleable `✓`/`+` collection chips in `LibraryScreen`).
+  - Added `All / Recent / Favs / Anim` quick filters to `StickerInputMethodService` and `Delete All App Data` confirmation in `SettingsScreen`.
 
 ---
 
-## Remaining Blocked / Unverified (Requires User Hardware)
-1. **Physical Android Device / Emulator IME Matrix (`SH-AND-KB-001`):** No physical Android device attached (`adb devices` empty) and no emulator system image installed. Real-app `commitContent` & Share fallback in WhatsApp, Telegram, Instagram, and Google Messages are **BLOCKED / UNVERIFIED**.
-2. **Visual QA Screenshots (`SH-AND-UX-001`):** Compose UI screenshot runner (Paparazzi/Roborazzi) or device/emulator screenshot capture not yet executed.
-3. **iOS (`SH-IOS-*`):** **BLOCKED** — Requires macOS with Xcode 26 / iOS 26 SDK.
+## Remaining Blocked / Unverified
+- **iOS (`SH-IOS-*`):** **BLOCKED** — Requires macOS with Xcode 26 / iOS 26 SDK.

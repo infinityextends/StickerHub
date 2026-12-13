@@ -24,6 +24,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -40,8 +44,10 @@ fun SettingsScreen(
     onOpenKeyboardSettingsClick: () -> Unit,
     onConfirmRestore: () -> Unit,
     onCancelRestore: () -> Unit,
+    onDeleteAllDataConfirmed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var showDeleteAllConfirm by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -137,6 +143,14 @@ fun SettingsScreen(
             ) {
                 Text("Empty Trash", color = StickerHubColors.SemanticDanger)
             }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { showDeleteAllConfirm = true },
+                border = BorderStroke(1.dp, StickerHubColors.SemanticDanger),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Text("Delete All App Data", color = StickerHubColors.SemanticDanger)
+            }
         }
 
         // Privacy Card
@@ -172,6 +186,30 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = onCancelRestore) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showDeleteAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllConfirm = false },
+            title = { Text("Delete All App Data?") },
+            text = { Text("This permanently deletes all local stickers, collections, tags, and originals from this device. Export a ZIP backup first if you want to keep them.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteAllConfirm = false
+                        onDeleteAllDataConfirmed()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = StickerHubColors.SemanticDanger)
+                ) {
+                    Text("Delete Everything")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAllConfirm = false }) {
                     Text("Cancel")
                 }
             }
