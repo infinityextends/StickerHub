@@ -26,11 +26,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,10 +67,13 @@ fun CollectionsScreen(
     resolveFile: (StickerWithAsset) -> File = { File(it.asset.internalPath) },
     onSelectCollection: (Collection?) -> Unit = {},
     onRemoveFromCollection: (String, String) -> Unit = { _, _ -> },
+    onShareCollectionImages: (Collection, List<StickerWithAsset>) -> Unit = { _, _ -> },
+    onShareCollectionZip: (Collection, List<StickerWithAsset>) -> Unit = { _, _ -> },
     onCreateCollection: (String, String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var name by remember { mutableStateOf("") }
+    var showShareMenu by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -92,6 +100,39 @@ fun CollectionsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = StickerHubColors.TextSecondary
                     )
+                }
+                if (selectedCollectionStickers.isNotEmpty()) {
+                    Box {
+                        IconButton(
+                            onClick = { showShareMenu = true },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = "Share collection",
+                                tint = StickerHubColors.AccentPrimaryButton
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showShareMenu,
+                            onDismissRequest = { showShareMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Share as ZIP Pack") },
+                                onClick = {
+                                    showShareMenu = false
+                                    onShareCollectionZip(selectedCollection, selectedCollectionStickers)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Share All Stickers") },
+                                onClick = {
+                                    showShareMenu = false
+                                    onShareCollectionImages(selectedCollection, selectedCollectionStickers)
+                                }
+                            )
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -123,10 +164,10 @@ fun CollectionsScreen(
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 Surface(
-                                    color = StickerHubColors.SurfaceCard.copy(alpha = 0.9f),
+                                    color = StickerHubColors.SurfaceCard.copy(alpha = 0.92f),
                                     shape = RoundedCornerShape(50),
                                     modifier = Modifier
-                                        .align(Alignment.TopEnd)
+                                        .align(Alignment.TopStart)
                                         .size(28.dp)
                                         .clickable {
                                             onRemoveFromCollection(selectedCollection.id, item.sticker.id)

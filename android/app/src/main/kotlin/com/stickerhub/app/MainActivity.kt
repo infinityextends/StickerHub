@@ -240,6 +240,8 @@ private fun StickerHubRoot(initialSharedUris: List<Uri>) {
                 resolveFile = libraryVm::resolveDisplayImageFile,
                 onSelectCollection = libraryVm::selectCollection,
                 onRemoveFromCollection = libraryVm::removeStickerFromCollection,
+                onShareCollectionImages = libraryVm::shareCollectionStickers,
+                onShareCollectionZip = libraryVm::shareCollectionAsZip,
                 onCreateCollection = libraryVm::createCollection,
                 modifier = Modifier.padding(innerPadding)
             )

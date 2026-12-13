@@ -392,7 +392,7 @@ fun LibraryScreen(
                                         addedBanner = "Added to ${col.name}"
                                     }
                                 },
-                                label = { Text(if (isMember) "✓ ${col.name}" else "+ ${col.name}") },
+                                label = { Text(if (isMember) "✕ ${col.name}" else "+ ${col.name}") },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = StickerHubColors.AccentSoft,
                                     selectedLabelColor = StickerHubColors.TextPrimary

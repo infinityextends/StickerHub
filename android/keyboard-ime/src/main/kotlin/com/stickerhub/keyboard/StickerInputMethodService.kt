@@ -107,7 +107,7 @@ class StickerInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
     private var currentEditorInfo: EditorInfo? = null
     private var acceptedMimes: Array<String> = emptyArray()
 
-    private enum class KbFilter { ALL, RECENTS, FAVS, ANIMATED }
+    enum class KbFilter { ALL, RECENTS, FAVS, ANIMATED }
 
     private val stickersFlow = MutableStateFlow<List<StickerWithAsset>>(emptyList())
     private var searchQuery by mutableStateOf("")

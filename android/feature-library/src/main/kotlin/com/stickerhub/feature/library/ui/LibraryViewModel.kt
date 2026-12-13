@@ -1,7 +1,9 @@
 package com.stickerhub.feature.library.ui
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
@@ -204,6 +206,62 @@ class LibraryViewModel @Inject constructor(
 
     fun resolveOriginalFile(item: StickerWithAsset): File =
         fileStore.originalFile(item.asset.internalPath)
+
+    fun shareCollectionStickers(collection: Collection, items: List<StickerWithAsset>) {
+        if (items.isEmpty()) return
+        val authority = "${context.packageName}.fileprovider"
+        val uris = ArrayList<Uri>()
+        for (item in items) {
+            val file = item.keyboardPreviewPath?.let { fileStore.renditionFile(it) }?.takeIf { it.exists() }
+                ?: run {
+                    val sharedDir = File(fileStore.renditionsDir, "shared_collections").apply { mkdirs() }
+                    val ext = item.asset.internalPath.substringAfterLast('.', "png")
+                    val target = File(sharedDir, "${item.asset.sha256}.$ext")
+                    if (!target.exists()) {
+                        fileStore.originalFile(item.asset.internalPath).copyTo(target, overwrite = true)
+                    }
+                    target
+                }
+            uris.add(FileProvider.getUriForFile(context, authority, file))
+        }
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "image/*"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            putExtra(Intent.EXTRA_SUBJECT, collection.name)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share ${collection.name}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    fun shareCollectionAsZip(collection: Collection, items: List<StickerWithAsset>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val sharedDir = File(fileStore.renditionsDir, "shared_collections").apply { mkdirs() }
+            val safeName = collection.name.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "collection" }
+            val zipFile = File(sharedDir, "$safeName.zip")
+            java.util.zip.ZipOutputStream(zipFile.outputStream().buffered()).use { zos ->
+                items.forEachIndexed { idx, item ->
+                    val orig = fileStore.originalFile(item.asset.internalPath)
+                    if (orig.exists()) {
+                        val ext = item.asset.internalPath.substringAfterLast('.', "png")
+                        val label = item.sticker.displayName.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "sticker_$idx" }
+                        zos.putNextEntry(java.util.zip.ZipEntry("${idx + 1}_${label}.$ext"))
+                        orig.inputStream().use { it.copyTo(zos) }
+                        zos.closeEntry()
+                    }
+                }
+            }
+            val authority = "${context.packageName}.fileprovider"
+            val uri = FileProvider.getUriForFile(context, authority, zipFile)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/zip"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "${collection.name}.zip")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(Intent.createChooser(intent, "Share ${collection.name} Pack").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
 
     fun resolveDisplayImageFile(item: StickerWithAsset): File {
         item.thumbnailPath?.let { rel ->
