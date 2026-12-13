@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "app_version": "1.0.0-mvp",
+  "platform": "android",
+  "created_at": "2026-12-13T11:15:00Z",
+  "counts": {
+    "assets": 12,
+    "packs": 2,
+    "stickers": 12,
+    "collections": 1,
+    "tags": 18
+  }
+}

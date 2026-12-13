@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "errors": [
+    {
+      "code": "ERR_UNSUPPORTED_FORMAT",
+      "retryable": false,
+      "category": "media",
+      "user_message": "This file format is not supported in StickerHub."
+    },
+    {
+      "code": "ERR_CORRUPT_MEDIA",
+      "retryable": false,
+      "category": "media",
+      "user_message": "This file appears damaged or unreadable."
+    },
+    {
+      "code": "ERR_ARCHIVE_PATH_TRAVERSAL",
+      "retryable": false,
+      "category": "security",
+      "user_message": "Archive entry blocked due to unsafe file path."
+    },
+    {
+      "code": "ERR_ARCHIVE_BOMB_LIMIT",
+      "retryable": false,
+      "category": "security",
+      "user_message": "Archive aborted because it exceeds safe size or compression limits."
+    },
+    {
+      "code": "ERR_ARCHIVE_ENCRYPTED",
+      "retryable": false,
+      "category": "archive",
+      "user_message": "Password-protected ZIP archives are not supported. Please extract it first."
+    },
+    {
+      "code": "ERR_EXCEEDS_RESOURCE_BUDGET",
+      "retryable": false,
+      "category": "media",
+      "user_message": "Sticker exceeds maximum allowed dimensions, frame count, or file size."
+    },
+    {
+      "code": "ERR_STORAGE_FULL",
+      "retryable": true,
+      "category": "storage",
+      "user_message": "Not enough device storage to complete this import. Free space and retry."
+    },
+    {
+      "code": "ERR_PERMISSION_REVOKED",
+      "retryable": true,
+      "category": "permission",
+      "user_message": "Access to the selected file was revoked. Please pick the file again."
+    }
+  ]
+}
